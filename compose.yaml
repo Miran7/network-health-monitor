@@ -13,7 +13,7 @@ services:
   monitor:
     build: .
     environment:
-      SERVICE_URL: http://web-server:8000
+      SERVICE_URL: http://web-server:9999
 
     depends_on:
       web-server:
