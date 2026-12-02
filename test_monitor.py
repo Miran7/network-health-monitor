@@ -1,4 +1,4 @@
-from monitor import get_check, check_service, get_services
+from monitor import get_check, check_service, get_services, main
 from unittest.mock import patch
 import requests
 
@@ -89,7 +89,41 @@ def test_service_down():
 
         assert result["status"] == "DOWN"
         assert result["http_code"] == 500
-#
+
+def test_main_success_exit_code():
+
+    with patch("monitor.get_services") as mock_services:
+        with patch("monitor.check_service") as mock_check:
+
+            mock_services.return_value = ["http://test-server:8000"]
+
+            mock_check.return_value = {
+                "url": "http://test-server:8000",
+                "status": "UP",
+                "http_code": 200,
+                "duration_ms": 5.0
+            }
+
+            result = main()
+
+            assert result == 0
+
+def test_main_failure_exit_code():
+
+    with patch("monitor.get_services") as mock_services:
+        with patch("monitor.check_service") as mock_check:
+
+            mock_services.return_value = ["http://test-server:9999"]
+
+            mock_check.return_value = {
+                "url": "http://test-server:9999",
+                "status": "DOWN",
+                "http_code": "N/A",
+                "duration_ms": 3.0
+            }
+
+            result = main()
+            assert result == 1
 #
 #
 
