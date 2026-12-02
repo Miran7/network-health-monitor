@@ -1,6 +1,32 @@
-from monitor import get_check, check_service
+from monitor import get_check, check_service, get_services
 from unittest.mock import patch
 import requests
+
+
+
+def test_service_url_override(monkeypatch):
+
+    monkeypatch.setenv(
+        "SERVICE_URL",
+        "http://web-server:8000"
+    )
+
+    result = get_services()
+
+    assert result == ["http://web-server:8000"]
+
+def test_default_services(monkeypatch):
+
+    monkeypatch.delenv("SERVICE_URL", raising=False)
+
+    result = get_services()
+
+    assert len(result) == 4
+
+    assert "https://example.com" in result
+
+    assert "http://127.0.0.1:9999" in result
+
 
 
 def test_connection_error():
@@ -14,14 +40,14 @@ def test_connection_error():
 
         assert result["status"] == "DOWN"
         assert result["http_code"] == "N/A"
-        
+
 def test_timeout():
     with patch("monitor.requests.get") as mock_get:
 
         mock_get.side_effect = requests.exceptions.Timeout(
             "Timeout"
         )
-        
+
 
         result = check_service("http://127.0.0.1:9999")
 
@@ -34,7 +60,7 @@ def test_timeout():
         assert result["http_code"] == "N/A"
         assert result["duration_ms"] >= 0
 
-        
+
 
 def test_default_status():
     result = get_check("https://example.com")
@@ -60,7 +86,7 @@ def test_service_down():
         mock_get.return_value.status_code = 500
 
         result = check_service("http://127.0.0.1:9999")
-        
+
         assert result["status"] == "DOWN"
         assert result["http_code"] == 500
 #
