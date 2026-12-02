@@ -10,11 +10,28 @@ permissions:
 
 jobs:
   test:
+      integration:
+    name: Docker Compose Integration
     runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 10
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Check Docker Compose
+        run: docker compose version
+
+      - name: Validate Compose Configuration
+        run: docker compose config -q
+
+      - name: Run Integration Test
+        run: docker compose up --build --exit-code-from monitor
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down --remove-orphans
 
       - name: Set up Python
         uses: actions/setup-python@v7

@@ -93,57 +93,11 @@ def main():
     print(f"Down: {down_counter}")
     print(f"Availability: {availability_rate:.2f}%")
 
+    if down_counter > 0:
+        return 1
+
+    return 0
+
 if __name__ == "__main__":
-    main()
-
-
-# print(f"Target: {end_check['url']}")
-#
-#
-#
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    raise SystemExit(main())
 

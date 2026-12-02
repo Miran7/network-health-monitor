@@ -1,0 +1,20 @@
+services:
+  web-server:
+    image: python:3.14-slim
+    command: python -m http.server 8000 --bind 0.0.0.0
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 5
+      start_period: 2s
+
+  monitor:
+    build: .
+    environment:
+      SERVICE_URL: http://web-server:8000
+
+    depends_on:
+      web-server:
+        condition: service_healthy
