@@ -33,7 +33,16 @@ def load_services(path="services.yaml"):
 
     services = config["services"]
 
+    if not isinstance(services, list):
+        raise ValueError("services must be a list")
+
+
+    if not services:
+        raise ValueError("services list is empty")
+           
     for service in services:
+        if not isinstance(service, dict):
+            raise ValueError("service entry must be a dictionary")
         url = service.get("url")
         name = service.get("name", "Unknown")
 

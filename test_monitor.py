@@ -312,3 +312,46 @@ def test_get_services_uses_yaml(monkeypatch):
 
         mock_load.assert_called_once_with()
 
+
+def test_load_services_empty_list(tmp_path):
+
+    config_file = tmp_path / "empty_services.yaml"
+
+    config_file.write_text(
+        "services: []\n",
+        encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match="services"):
+        load_services(config_file)
+
+    
+def test_load_services_invalid_type(tmp_path):
+
+    config_file = tmp_path / "invalid_type.yaml"
+
+    config_file.write_text(
+        'services: "hello"\n',
+        encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match="services"):
+        load_services(config_file)
+
+def test_load_services_invalid_service_entry(tmp_path):
+
+    config_file = tmp_path / "invalid_entry.yaml"
+
+    config_file.write_text(
+        """\
+services:
+  - name: Web Server
+    url: http://web-server:8000
+
+  - hello
+""",
+        encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match="service"):
+        load_services(config_file)
