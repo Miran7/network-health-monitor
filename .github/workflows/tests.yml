@@ -45,8 +45,19 @@ jobs:
       - name: Validate Compose Configuration
         run: docker compose config -q
 
-      - name: Run Integration Test
-        run: docker compose up --build --exit-code-from monitor
+
+      - name: Run Multi-Service Integration Test
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose up --build --exit-code-from monitor 2>&1 | tee integration.log
+
+          grep -Fq "Service Results: http://web-server:8000" integration.log
+          grep -Fq "Service Results: http://api-server:8001" integration.log
+          grep -Fq "Total Services: 2" integration.log
+          grep -Fq "Up: 2" integration.log
+          grep -Fq "Down: 0" integration.log
 
       - name: Cleanup
         if: always()

@@ -1,0 +1,6 @@
+services:
+  - name: Web Server
+    url: http://web-server:8000
+
+  - name: API Server
+    url: http://api-server:8001
