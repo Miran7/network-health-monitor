@@ -1,6 +1,55 @@
 import requests
 import time
 import os
+import yaml
+
+# def load_services(path="services.yaml"):
+
+#     with open(path, "r", encoding="utf-8") as file:
+#         config = yaml.safe_load(file)
+#     if config is not None:
+#         urls = []
+
+#         services = config["services"]
+
+#         for service in services:
+#             urls.append(service["url"])
+#             return urls
+#     else:
+#         raise ValueError("Empty")
+
+
+def load_services(path="services.yaml"):
+
+    with open(path, "r", encoding="utf-8") as file:
+        config = yaml.safe_load(file)
+
+    if config is None:
+        raise ValueError("Configuration file is empty")
+    if "services" not in config:
+        raise ValueError("Missing services key in configuration")
+
+    urls = []
+
+    services = config["services"]
+
+    for service in services:
+        url = service.get("url")
+        name = service.get("name", "Unknown")
+
+
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError(f"Missing or invalid url for service: {name}")
+
+        url = url.strip()
+
+        if not url.startswith(("http://", "https://")):
+            raise ValueError(f"Unsupported URL scheme for service: {name}")
+
+        urls.append(url)
+
+
+    return urls
 
 
 
@@ -37,17 +86,19 @@ def get_check(url):
     return check
 
 def get_services():
-    services = [
-        "https://example.com",
-        "http://127.0.0.1:8000",
-        "http://127.0.0.1:9999",
-        "http://127.0.0.1:8000/not_found_123"
-    ]
+    # services = [
+    #     "https://example.com",
+    #     "http://127.0.0.1:8000",
+    #     "http://127.0.0.1:9999",
+    #     "http://127.0.0.1:8000/not_found_123"
+    # ]
 
     custom_url = os.getenv("SERVICE_URL")
 
     if custom_url:
         return [custom_url]
+
+    services = load_services()
 
     return services
 
