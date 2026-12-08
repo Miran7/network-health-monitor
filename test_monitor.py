@@ -1,7 +1,67 @@
-from monitor import get_check, check_service, get_services, main, load_services
+from monitor import get_check, check_service, get_services, main, load_services, run_continuously, detect_state_changes, update_previous_statuses, run_monitoring_cycle
 from unittest.mock import patch
 import requests
 import pytest
+from unittest.mock import Mock
+import json
+from monitor import save_monitoring_history
+
+
+def test_save_monitoring_history(tmp_path):
+
+    history_file = tmp_path / "history.jsonl"
+
+    results = [
+        {
+            "url": "http://web-server:8000",
+            "status": "UP",
+            "http_code": 200,
+            "duration_ms": 5.2
+        }
+    ]
+
+    save_monitoring_history(results, history_file)
+    save_monitoring_history(results, history_file)
+
+    lines = history_file.read_text(
+        encoding="utf-8"
+    ).splitlines()
+
+    assert len(lines) == 2
+
+    first_record = json.loads(lines[0])
+
+    assert first_record["url"] == "http://web-server:8000"
+    assert first_record["status"] == "UP"
+    assert first_record["http_code"] == 200
+    assert "timestamp" in first_record
+
+
+def test_continuous_monitoring_detects_changes(capsys):
+
+    simulated_results = [
+        [{"url": "server1", "status": "UP"}],
+        [{"url": "server1", "status": "DOWN"}],
+        [{"url": "server1", "status": "UP"}]
+    ]
+
+    with patch(
+        "monitor.collect_results",
+        side_effect=simulated_results
+    ) as mock_collect:
+
+        with patch(
+            "monitor.time.sleep",
+            side_effect=[None, None, KeyboardInterrupt]
+        ) as mock_sleep:
+
+            # with pytest.raises(KeyboardInterrupt):
+                 run_continuously(5)
+
+    output = capsys.readouterr().out
+    assert output
+    # أضف Assertions هنا
+
 
 def test_service_url_override(monkeypatch):
 
@@ -325,7 +385,7 @@ def test_load_services_empty_list(tmp_path):
     with pytest.raises(ValueError, match="services"):
         load_services(config_file)
 
-    
+
 def test_load_services_invalid_type(tmp_path):
 
     config_file = tmp_path / "invalid_type.yaml"
@@ -355,3 +415,152 @@ services:
 
     with pytest.raises(ValueError, match="service"):
         load_services(config_file)
+
+def test_run_continuously():
+    with patch("monitor.main") as mock_main:
+        with patch("monitor.time.sleep", side_effect=KeyboardInterrupt) as mock_sleep:
+
+            mock_main.return_value = 0
+
+            with pytest.raises(KeyboardInterrupt):
+                run_continuously(5)
+
+            mock_main.assert_called_once_with()
+            mock_sleep.assert_called_once_with(5)
+
+
+def test_detect_state_changes_up_to_down():
+
+    previous_statuses = {
+        "http://web-server:8000": "UP"
+    }
+
+    current_results = [
+        {
+            "url": "http://web-server:8000",
+            "status": "DOWN"
+        }
+    ]
+
+    changes = detect_state_changes(
+        previous_statuses,
+        current_results
+    )
+
+    assert changes == [
+        {
+            "url": "http://web-server:8000",
+            "previous_status": "UP",
+            "current_status": "DOWN"
+        }
+    ]
+
+
+def test_detect_state_changes_down_to_up():
+
+    previous_statuses = {
+        "http://web-server:8000": "DOWN"
+    }
+
+    current_results = [
+        {
+            "url": "http://web-server:8000",
+            "status": "UP"
+        }
+    ]
+
+    changes = detect_state_changes(
+        previous_statuses,
+        current_results
+    )
+
+    assert changes == [
+        {
+            "url": "http://web-server:8000",
+            "previous_status": "DOWN",
+            "current_status": "UP"
+        }
+    ]
+def test_detect_state_changes_first_check():
+    previous_statuses = {}
+
+    current_results = [
+            {
+                "url": "http://web-server:8000",
+                "status": "UP"
+            }
+        ]
+
+    changes = detect_state_changes(
+            previous_statuses,
+            current_results
+        )
+
+    assert changes == []
+
+
+def test_update_previous_statuses():
+
+    previous_statuses = {
+        "server1": "UP"
+    }
+
+    current_results = [
+        {"url": "server1", "status": "DOWN"},
+        {"url": "server2", "status": "UP"}
+    ]
+
+    update_previous_statuses(
+        previous_statuses,
+        current_results
+    )
+
+    assert previous_statuses == {
+        "server1": "DOWN",
+        "server2": "UP"
+    }
+
+def test_run_monitoring_cycle():
+
+    previous_statuses = {
+        "http://web-server:8000": "UP"
+    }
+
+    current_results = [
+        {
+            "url": "http://web-server:8000",
+            "status": "DOWN"
+        }
+    ]
+
+    with patch("monitor.collect_results", return_value=current_results):
+
+        results, changes = run_monitoring_cycle(previous_statuses)
+
+    assert results == current_results
+
+    assert changes == [
+        {
+            "url": "http://web-server:8000",
+            "previous_status": "UP",
+            "current_status": "DOWN"
+        }
+    ]
+
+    assert previous_statuses == {
+        "http://web-server:8000": "DOWN"
+    }
+
+def test_run_continuously():
+
+    with patch("monitor.run_monitoring_cycle", return_value=([], [])) as mock_cycle:
+        with patch("monitor.time.sleep", side_effect=KeyboardInterrupt) as mock_sleep:
+            with patch("monitor.save_monitoring_history") as mock_save:
+
+                result = run_continuously(5)
+
+                assert result == 0
+
+                mock_cycle.assert_called_once_with({})
+                mock_sleep.assert_called_once_with(5)
+                mock_save.assert_called_once_with([])

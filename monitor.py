@@ -2,6 +2,8 @@ import requests
 import time
 import os
 import yaml
+import json
+from datetime import datetime, timezone
 
 # def load_services(path="services.yaml"):
 
@@ -39,7 +41,7 @@ def load_services(path="services.yaml"):
 
     if not services:
         raise ValueError("services list is empty")
-           
+
     for service in services:
         if not isinstance(service, dict):
             raise ValueError("service entry must be a dictionary")
@@ -60,7 +62,31 @@ def load_services(path="services.yaml"):
 
     return urls
 
+def detect_state_changes(previous_statuses, current_results):
 
+    changes = []
+
+    for result in current_results:
+        url = result["url"]
+        current_status = result["status"]
+
+        previous_status = previous_statuses.get(url)
+
+        if previous_status is not None and current_status != previous_status:
+            changes.append({
+                "url": url,
+                "previous_status": previous_status,
+                "current_status": current_status
+            })
+
+    return changes
+
+def update_previous_statuses(previous_statuses, current_results):
+    for result in current_results:
+        url = result["url"]
+        status = result["status"]
+
+        previous_statuses[url] = status
 
 def check_service(url):
     check = get_check(url)
@@ -111,13 +137,67 @@ def get_services():
 
     return services
 
-def main():
+def run_monitoring_cycle(previous_statuses):
+
+    results = collect_results()
+
+    d_changes = detect_state_changes(previous_statuses, results)
+
+    update_previous_statuses(previous_statuses, results)
+
+    return results, d_changes
+
+def run_continuously(interval_seconds=60):
+
+    previous_statuses = {}
+
+    try:
+
+        while True:
+            results, changes = run_monitoring_cycle(previous_statuses)
+
+            save_monitoring_history(results)
+
+            for change in changes:
+                print(
+                    f"STATE CHANGE: {change['url']} | "
+                    f"{change['previous_status']} -> {change['current_status']}"
+                )
+
+            time.sleep(interval_seconds)
+
+    except KeyboardInterrupt:
+        print("Monitoring stopped by user.")
+        return 0
+
+
+def save_monitoring_history(results, path="monitoring_history.jsonl"):
+
+    with open(path, "a", encoding="utf-8") as file:
+
+        for result in results:
+
+            record = result.copy()
+
+            record["timestamp"] = datetime.now(
+                timezone.utc
+            ).isoformat()
+            json_text = json.dumps(record)
+            file.write(json_text + "\n")
+
+def collect_results():
+
     services = get_services()
     service_results = []
 
     for url in services:
         result = check_service(url)
         service_results.append(result)
+
+    return service_results
+
+def main():
+    service_results = collect_results()
 
     number_of_result = len(service_results)
 
