@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 *.pyc
 monitoring_history.jsonl
+monitoring.db
+test_monitoring.db
