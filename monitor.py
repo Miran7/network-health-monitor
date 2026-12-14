@@ -4,6 +4,7 @@ import os
 import yaml
 import json
 from datetime import datetime, timezone
+from storage import initialize_database, insert_monitoring_result
 
 # def load_services(path="services.yaml"):
 
@@ -150,6 +151,8 @@ def run_monitoring_cycle(previous_statuses):
 def run_continuously(interval_seconds=60):
 
     previous_statuses = {}
+    db_path = os.getenv("MONITOR_DB_PATH", "monitoring.db")
+    initialize_database(db_path)
 
     try:
 
@@ -157,6 +160,8 @@ def run_continuously(interval_seconds=60):
             results, changes = run_monitoring_cycle(previous_statuses)
 
             save_monitoring_history(results)
+            for result in results:
+                insert_monitoring_result(result, db_path)
 
             for change in changes:
                 print(

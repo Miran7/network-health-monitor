@@ -37,6 +37,32 @@ def test_save_monitoring_history(tmp_path):
     assert "timestamp" in first_record
 
 
+# def test_continuous_monitoring_detects_changes(capsys):
+
+#     simulated_results = [
+#         [{"url": "server1", "status": "UP"}],
+#         [{"url": "server1", "status": "DOWN"}],
+#         [{"url": "server1", "status": "UP"}]
+#     ]
+
+#     with patch(
+#         "monitor.collect_results",
+#         side_effect=simulated_results
+#     ) as mock_collect:
+
+#         with patch(
+#             "monitor.time.sleep",
+#             side_effect=[None, None, KeyboardInterrupt]
+#         ) as mock_sleep:
+
+#             # with pytest.raises(KeyboardInterrupt):
+#                  run_continuously(5)
+
+#     output = capsys.readouterr().out
+#     assert output
+#     # أضف Assertions هنا
+
+
 def test_continuous_monitoring_detects_changes(capsys):
 
     simulated_results = [
@@ -45,22 +71,36 @@ def test_continuous_monitoring_detects_changes(capsys):
         [{"url": "server1", "status": "UP"}]
     ]
 
-    with patch(
-        "monitor.collect_results",
-        side_effect=simulated_results
-    ) as mock_collect:
-
-        with patch(
+    with (
+        patch("monitor.initialize_database") as mock_init,
+        patch("monitor.insert_monitoring_result") as mock_insert,
+        patch("monitor.save_monitoring_history") as mock_save,
+        patch(
+            "monitor.collect_results",
+            side_effect=simulated_results
+        ) as mock_collect,
+        patch(
             "monitor.time.sleep",
             side_effect=[None, None, KeyboardInterrupt]
-        ) as mock_sleep:
+        ) as mock_sleep,
+    ):
 
-            # with pytest.raises(KeyboardInterrupt):
-                 run_continuously(5)
+        result = run_continuously(5)
 
     output = capsys.readouterr().out
-    assert output
-    # أضف Assertions هنا
+
+    assert result == 0
+
+    mock_init.assert_called_once_with("monitoring.db")
+
+    assert mock_collect.call_count == 3
+    assert mock_insert.call_count == 3
+    assert mock_save.call_count == 3
+    assert mock_sleep.call_count == 3
+
+    assert "UP -> DOWN" in output
+    assert "DOWN -> UP" in output
+    assert output.count("STATE CHANGE:") == 2
 
 
 def test_service_url_override(monkeypatch):
@@ -416,17 +456,43 @@ services:
     with pytest.raises(ValueError, match="service"):
         load_services(config_file)
 
+# def test_run_continuously():
+#     with patch("monitor.main") as mock_main:
+#         with patch("monitor.time.sleep", side_effect=KeyboardInterrupt) as mock_sleep:
+
+#             mock_main.return_value = 0
+
+#             with pytest.raises(KeyboardInterrupt):
+#                 run_continuously(5)
+
+#             mock_main.assert_called_once_with()
+#             mock_sleep.assert_called_once_with(5)
+
 def test_run_continuously():
-    with patch("monitor.main") as mock_main:
-        with patch("monitor.time.sleep", side_effect=KeyboardInterrupt) as mock_sleep:
 
-            mock_main.return_value = 0
+    with (
+        patch("monitor.initialize_database") as mock_init,
+        patch("monitor.insert_monitoring_result") as mock_insert,
+        patch(
+            "monitor.run_monitoring_cycle",
+            return_value=([], [])
+        ) as mock_cycle,
+        patch("monitor.save_monitoring_history") as mock_save,
+        patch(
+            "monitor.time.sleep",
+            side_effect=KeyboardInterrupt
+        ) as mock_sleep,
+    ):
 
-            with pytest.raises(KeyboardInterrupt):
-                run_continuously(5)
+        result = run_continuously(5)
 
-            mock_main.assert_called_once_with()
-            mock_sleep.assert_called_once_with(5)
+        assert result == 0
+
+        mock_init.assert_called_once_with()
+        mock_cycle.assert_called_once_with({})
+        mock_save.assert_called_once_with([])
+        mock_insert.assert_not_called()
+        mock_sleep.assert_called_once_with(5)
 
 
 def test_detect_state_changes_up_to_down():

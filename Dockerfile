@@ -10,4 +10,6 @@ COPY monitor.py .
 
 COPY services.yaml .
 
+COPY storage.py .
+
 CMD ["python", "monitor.py"]

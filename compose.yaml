@@ -28,3 +28,11 @@ services:
         condition: service_healthy
       api-server:
         condition: service_healthy
+
+    environment:
+      MONITOR_DB_PATH: /data/monitoring.db
+
+    volumes:
+      - monitor-data:/data
+volumes:
+  monitor-data:
